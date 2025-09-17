@@ -23,8 +23,7 @@ from clipsai.utils.type_checker import TypeChecker
 from clipsai.utils.utils import find_missing_dict_keys
 
 # third party imports
-import torch
-import whisperx
+from clipsai.utils.dependencies import require_torch, require_whisperx
 
 
 class Transcriber:
@@ -54,6 +53,9 @@ class Transcriber:
         self._config_manager = TranscriberConfigManager()
         self._type_checker = TypeChecker()
 
+        torch = require_torch()
+        whisperx = require_whisperx()
+
         if device is None:
             device = get_compute_device()
         if precision is None:
@@ -69,6 +71,7 @@ class Transcriber:
         self._precision = precision
         self._device = device
         self._model_size = model_size
+        self._whisperx = whisperx
         self._model = whisperx.load_model(
             whisper_arch=self._model_size,
             device=self._device,
@@ -112,11 +115,11 @@ class Transcriber:
         )
 
         # align whisper output to get word level times
-        model_a, metadata = whisperx.load_align_model(
+        model_a, metadata = self._whisperx.load_align_model(
             language_code=transcription["language"],
             device=self._device,
         )
-        aligned_transcription = whisperx.align(
+        aligned_transcription = self._whisperx.align(
             transcription["segments"],
             model_a,
             metadata,

@@ -133,3 +133,9 @@ class JSONFile(File):
 
         with open(self._path, "w") as file_object:
             json.dump(new_data, file_object)
+
+
+# Backwards compatibility for tests that import modules without the ``clipsai.`` prefix.
+import sys
+
+sys.modules.setdefault("filesys.json_file", sys.modules[__name__])

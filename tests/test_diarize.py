@@ -1,12 +1,19 @@
 # standard library imports
 from unittest.mock import patch, Mock
 
+# third party imports
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("pyannote.audio")
+pyannote_core = pytest.importorskip("pyannote.core")
+
 # local package imports
 from clipsai.diarize.pyannote import PyannoteDiarizer
 
-# third party imports
-from pyannote.core import Segment, Annotation
-import pytest
+# import after ensuring dependency available
+Segment = pyannote_core.Segment
+Annotation = pyannote_core.Annotation
 
 
 def build_annotation(annotation_data: list[dict]) -> Annotation:

@@ -1,14 +1,19 @@
 # standard library imports
 from unittest.mock import patch, MagicMock
 
+# third party imports
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("facenet_pytorch")
+pytest.importorskip("mediapipe")
+pytest.importorskip("cv2")
+
+
 # local package imports
 from clipsai.media.video_file import VideoFile
 from clipsai.resize.resizer import Resizer
 from clipsai.resize.rect import Rect
-
-
-# third party imports
-import pytest
 
 
 @pytest.mark.parametrize(

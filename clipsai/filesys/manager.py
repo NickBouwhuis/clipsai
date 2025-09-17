@@ -209,3 +209,9 @@ class FileSystemManager:
         # Define a reg ex pattern for invalid characters in most file systems
         invalid_chars = r'[\\/.,:*?"<>|]'
         return re.sub(invalid_chars, "", filename)
+
+
+# Backwards compatibility for tests that import modules without the ``clipsai.`` prefix.
+import sys
+
+sys.modules.setdefault("filesys.manager", sys.modules[__name__])
