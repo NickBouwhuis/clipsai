@@ -12,6 +12,9 @@ from __future__ import annotations
 from datetime import datetime
 import logging
 
+# standard library imports
+import re
+
 # current package imports
 from .exceptions import TranscriptionError
 from .transcription_element import Sentence, Word, Character
@@ -21,11 +24,39 @@ from clipsai.filesys.json_file import JSONFile
 from clipsai.filesys.manager import FileSystemManager
 from clipsai.utils.type_checker import TypeChecker
 
-# 3rd party imports
-import nltk
-from nltk.tokenize import sent_tokenize
+try:  # pragma: no cover - optional dependency handling
+    import nltk
+    from nltk.tokenize import sent_tokenize as _nltk_sent_tokenize
+except ModuleNotFoundError:  # pragma: no cover - optional dependency path
+    nltk = None
+    _nltk_sent_tokenize = None
+else:  # pragma: no cover - optional dependency path
+    try:
+        nltk.data.find("tokenizers/punkt")
+    except LookupError:
+        try:
+            nltk.download("punkt")
+        except Exception:
+            pass
 
-nltk.download("punkt")
+
+def _basic_sentence_split(text: str) -> list[str]:
+    sentences = [segment.strip() for segment in re.split(r"(?<=[.!?])\s+", text) if segment.strip()]
+    return sentences if sentences else ([text] if text else [])
+
+
+def _sentence_tokenize(text: str) -> list[str]:
+    if _nltk_sent_tokenize is not None:
+        try:
+            return _nltk_sent_tokenize(text)
+        except LookupError:
+            if nltk is not None:
+                try:
+                    nltk.download("punkt")
+                    return _nltk_sent_tokenize(text)
+                except Exception:
+                    pass
+    return _basic_sentence_split(text)
 
 
 class Transcription:
@@ -789,7 +820,7 @@ class Transcription:
         None
         """
         char_info = self.get_char_info()
-        sentences = sent_tokenize(self.text)
+        sentences = _sentence_tokenize(self.text)
 
         # final destination for sentence_info
         sentence_info = []

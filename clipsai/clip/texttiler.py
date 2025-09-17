@@ -1,5 +1,4 @@
-"""
-Finding topical subsections within text using the TextTiling algorithm.
+"""Finding topical subsections within text using the TextTiling algorithm.
 
 Notes
 -----
@@ -8,9 +7,13 @@ Notes
 - TextTiling using BERT embeddings was first done June 2021:
     https://arxiv.org/abs/2106.12978
 """
+
+from __future__ import annotations
+
 # standard library imports
 from collections.abc import Awaitable, Callable
 import logging
+from typing import TYPE_CHECKING
 
 # current package imports
 from .exceptions import TextTilerError
@@ -18,6 +21,11 @@ from .exceptions import TextTilerError
 # local package imports
 from clipsai.filesys.manager import FileSystemManager
 from clipsai.utils.config_manager import ConfigManager
+from clipsai.utils.dependencies import (
+    require_numpy,
+    require_torch,
+    require_torch_functional,
+)
 from clipsai.utils.pytorch import (
     max_magnitude_2d,
     get_compute_device,
@@ -25,10 +33,8 @@ from clipsai.utils.pytorch import (
 )
 from clipsai.utils.utils import find_missing_dict_keys
 
-# 3rd party imports
-import numpy
-import torch
-import torch.nn.functional as F
+if TYPE_CHECKING:  # pragma: no cover - type checking only
+    from torch import Tensor
 
 BOUNDARY = 1
 
@@ -65,13 +71,13 @@ class TextTiler:
 
     def text_tile(
         self,
-        embeddings: torch.Tensor,
+        embeddings: "Tensor",
         k: int = 7,
         window_compare_pool_method: str = "mean",
         embedding_aggregation_pool_method: str = "max",
         smoothing_width: int = 3,
         cutoff_policy: str = "high",
-    ) -> tuple[list, torch.Tensor]:
+    ) -> tuple[list, "Tensor"]:
         """
         Groups embeddings together using the TextTiling algorithm
 
@@ -148,10 +154,10 @@ class TextTiler:
 
     def _calc_gap_scores(
         self,
-        embeddings: torch.Tensor,
+        embeddings: "Tensor",
         k: int,
         pool_method: str,
-    ) -> torch.Tensor:
+    ) -> "Tensor":
         """
         Computes the gap scores between embeddings.
 
@@ -173,6 +179,9 @@ class TextTiler:
             Contains gap scores between each embedding of shape (N-1)
         """
         # define pooling method
+        torch = require_torch()
+        F = require_torch_functional()
+
         pool = self._get_pool_method(pool_method)
 
         # compute gap scores
@@ -204,9 +213,9 @@ class TextTiler:
 
     def _smooth_scores(
         self,
-        scores: torch.Tensor,
+        scores: "Tensor",
         smoothing_width: int,
-    ) -> torch.Tensor:
+    ) -> "Tensor":
         """
         Smooths 'scores' using the smooth function from the SciPy Cookbook
 
@@ -223,6 +232,9 @@ class TextTiler:
             smoothed gap scores
         """
         gap_scores_np_array = scores.cpu().detach().numpy()
+        torch = require_torch()
+        numpy = require_numpy()
+
         return torch.Tensor(
             list(
                 smooth(
@@ -233,7 +245,7 @@ class TextTiler:
             )
         )
 
-    def _calc_depth_scores(self, gap_scores: torch.Tensor) -> torch.Tensor:
+    def _calc_depth_scores(self, gap_scores: "Tensor") -> "Tensor":
         """
         Calculates the depth of each gap, i.e. the average difference between the left
         and right peaks and the gap's score
@@ -248,6 +260,8 @@ class TextTiler:
         depth_scores: torch.Tensor
             depth scores computed for each similarity score
         """
+        torch = require_torch()
+
         depth_scores = torch.zeros(len(gap_scores)).to(self._device)
         num_gaps = len(gap_scores)
 
@@ -279,9 +293,9 @@ class TextTiler:
 
     def _identify_boundaries(
         self,
-        depth_scores: torch.Tensor,
+        depth_scores: "Tensor",
         cutoff_policy: str,
-    ) -> torch.Tensor:
+    ) -> "Tensor":
         """
         Identifies boundaries at the peaks of similarity score differences using a
         computed cutoff score
@@ -301,6 +315,8 @@ class TextTiler:
             after embedding i. The last element in the list is always a 1.
         """
         N = len(depth_scores) + 1
+        torch = require_torch()
+
         boundaries = torch.empty((N)).to(self._device)
 
         avg = torch.mean(depth_scores)
@@ -350,10 +366,10 @@ class TextTiler:
 
     def _pool_embedding_groups(
         self,
-        embeddings: torch.Tensor,
+        embeddings: "Tensor",
         boundaries: list,
         pool_method: str,
-    ) -> torch.Tensor:
+    ) -> "Tensor":
         """
         Combines 'embeddings' within the same group, as determined by the boundaries in
         'boundaries, by pooling the embeddings using the 'pool_method'.
@@ -380,6 +396,8 @@ class TextTiler:
 
         # Group embeddings using the given boundaries
         N, E = embeddings.shape
+        torch = require_torch()
+
         pooled_embeddings = []
         cur_group = []
 
@@ -403,7 +421,7 @@ class TextTiler:
 
     def _get_pool_method(
         self, pool_method: str
-    ) -> Callable[[torch.Tensor], Awaitable[torch.Tensor]]:
+    ) -> Callable[["Tensor"], Awaitable["Tensor"]]:
         """
         Returns the pooling method given the name of the method
 
@@ -417,6 +435,8 @@ class TextTiler:
         Callable[[torch.Tensor], Awaitable[torch.Tensor]]
             the pooling method
         """
+        torch = require_torch()
+
         if pool_method == "mean":
             return torch.mean
         elif pool_method == "max":
@@ -458,6 +478,8 @@ def smooth(x, window_len=3, window="flat"):
     TODO: the window parameter could be the window itself if an array instead of a
     string
     """
+
+    numpy = require_numpy()
 
     if x.ndim != 1:
         raise ValueError("smooth only accepts 1 dimension arrays.")

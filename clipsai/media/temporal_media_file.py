@@ -117,3 +117,9 @@ class TemporalMediaFile(MediaFile):
             bitrate of the selected stream
         """
         return int(self.get_stream_info(stream, "bit_rate"))
+
+
+# Backwards compatibility for tests that import modules without the ``clipsai.`` prefix.
+import sys
+
+sys.modules.setdefault("media.temporal_media_file", sys.modules[__name__])

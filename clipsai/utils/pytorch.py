@@ -1,17 +1,25 @@
-"""
-Utility functions for PyTorch.
-"""
+"""Utility functions for PyTorch."""
+
+from __future__ import annotations
+
 # standard package imports
 import logging
 import random
 
 # local package imports
 from .exceptions import InvalidComputeDeviceError
+from .dependencies import require_torch
 
 # 3rd party imports
-import psutil
-import pynvml
-import torch
+try:  # pragma: no cover - optional dependency
+    import psutil
+except ModuleNotFoundError:  # pragma: no cover - optional dependency path
+    psutil = None
+
+try:  # pragma: no cover - optional dependency
+    import pynvml
+except ModuleNotFoundError:  # pragma: no cover - optional dependency path
+    pynvml = None
 
 
 def get_valid_torch_devices() -> str or None:
@@ -119,6 +127,8 @@ def get_compute_device() -> str:
     str
         PyTorch device to perform computations on. Ex: 'cpu', 'cuda'
     """
+    torch = require_torch()
+
     if torch.cuda.is_available():
         return "cuda"
 
@@ -147,6 +157,8 @@ def check_compute_device_available(device: str) -> str or None:
         return msg
 
     # check if 'cuda' is available
+    torch = require_torch()
+
     if device == "cuda" and torch.cuda.is_available() is False:
         return "Device 'cuda' is not available for computation on this machine"
 
@@ -200,7 +212,7 @@ def assert_compute_device_available(device: str) -> None:
         raise InvalidComputeDeviceError(error)
 
 
-def max_magnitude_2d(tensor: torch.tensor, dim: int) -> torch.tensor:
+def max_magnitude_2d(tensor: "torch.Tensor", dim: int) -> "torch.Tensor":
     """
     Returns the maximum magnitude of values in a tensor along dimension 1 (max value in
     each row) or dimension 0 (max value in each column).
@@ -218,6 +230,8 @@ def max_magnitude_2d(tensor: torch.tensor, dim: int) -> torch.tensor:
     max_tensor: torch.tensor
         1 dimensional tensor containing the max value along given dimensions
     """
+    torch = require_torch()
+
     if torch.is_tensor(tensor) is False:
         msg = "tensor must be of type 'torch.Tensor' not {}".format(type(tensor))
         logging.error(msg)
@@ -260,6 +274,8 @@ def reset_seed(number):
     number: A seed number to use
     """
     random.seed(number)
+    torch = require_torch()
+
     torch.manual_seed(number)
 
 
@@ -286,7 +302,9 @@ def mem_stats() -> dict:
     # get the free gpu memory
     total_gpu_memory = 0
     free_gpu_memory = 0
-    if torch.cuda.is_available():
+    torch = require_torch()
+
+    if torch.cuda.is_available() and pynvml is not None:
         torch.cuda.empty_cache()
         pynvml.nvmlInit()
         h = pynvml.nvmlDeviceGetHandleByIndex(0)
@@ -295,8 +313,12 @@ def mem_stats() -> dict:
         free_gpu_memory = info.free
 
     # get free cpu memory
-    total_cpu_memory = psutil.virtual_memory().total
-    free_cpu_memory = psutil.virtual_memory().available
+    if psutil is None:
+        total_cpu_memory = 0
+        free_cpu_memory = 0
+    else:
+        total_cpu_memory = psutil.virtual_memory().total
+        free_cpu_memory = psutil.virtual_memory().available
 
     return {
         "gpu": {"total": total_gpu_memory, "free": free_gpu_memory},
@@ -317,4 +339,6 @@ def get_free_cpu_memory() -> int:
     free_memory: int
         The free CPU memory in bytes.
     """
+    if psutil is None:
+        return 0
     return psutil.virtual_memory().available

@@ -1,13 +1,32 @@
 # standard library imports
 from unittest.mock import patch, Mock
 
+# third party imports
+import pytest
+
+pytest.importorskip("torch")
+pytest.importorskip("pyannote.audio")
+pyannote_core = pytest.importorskip("pyannote.core")
+
 # local package imports
 from clipsai.diarize.pyannote import PyannoteDiarizer
 
-# third party imports
-import pandas as pd
-from pyannote.core import Segment, Annotation
-import pytest
+# import after ensuring dependency available
+Segment = pyannote_core.Segment
+Annotation = pyannote_core.Annotation
+
+
+def build_annotation(annotation_data: list[dict]) -> Annotation:
+    annotation = Annotation()
+    for entry in annotation_data:
+        segment = entry["segment"]
+        label = entry["label"]
+        track = entry.get("track")
+        if track is None:
+            annotation[segment] = label
+        else:
+            annotation[segment, track] = label
+    return annotation
 
 
 @pytest.fixture
@@ -126,8 +145,7 @@ def test_diarize(mock_diarizer, mock_audio_file, annotation_data, expected_outpu
     if not annotation_data:
         annotation = Annotation()
     else:
-        df = pd.DataFrame(annotation_data)
-        annotation = Annotation().from_df(df)
+        annotation = build_annotation(annotation_data)
 
     mock_diarizer.pipeline.return_value = annotation
     output_segments = mock_diarizer.diarize(mock_audio_file)

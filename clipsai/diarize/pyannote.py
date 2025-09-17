@@ -1,32 +1,23 @@
-"""
-Diarize an audio file using pyannote/speaker-diarization-3.1
+"""Diarize an audio file using pyannote/speaker-diarization-3.1."""
 
-Notes
------
-- Real-time factor is around 2.5% using one Nvidia Tesla V100 SXM2 GPU (for the neural
-inference part) and one Intel Cascade Lake 6248 CPU (for the clustering part).
-In other words, it takes approximately 1.5 minutes to process a one hour conversation.
+from __future__ import annotations
 
-- The technical details of the model are described in
- https://huggingface.co/pyannote/speaker-diarization-3.0
-
-- pyannote/speaker-diarization allows setting a number of speakers to detect. Could be
-viable to analyze different subsections of the video, detect the number of faces, and
-use that as the number of speakers to detect.
-"""
 # standard library imports
 import logging
 import os
 import uuid
+from typing import TYPE_CHECKING
 
 # local package imports
 from clipsai.media.audio_file import AudioFile
+from clipsai.utils.dependencies import (
+    require_pyannote_audio,
+    require_torch,
+)
 from clipsai.utils.pytorch import get_compute_device, assert_compute_device_available
 
-# third party imports
-from pyannote.audio import Pipeline
-from pyannote.core.annotation import Annotation
-import torch
+if TYPE_CHECKING:  # pragma: no cover - type checking only
+    from pyannote.core.annotation import Annotation
 
 
 class PyannoteDiarizer:
@@ -54,7 +45,10 @@ class PyannoteDiarizer:
             device = get_compute_device()
         assert_compute_device_available(device)
 
-        self.pipeline = Pipeline.from_pretrained(
+        pipeline_module = require_pyannote_audio()
+        torch = require_torch()
+
+        self.pipeline = pipeline_module.Pipeline.from_pretrained(
             "pyannote/speaker-diarization-3.1",
             use_auth_token=auth_token,
         ).to(torch.device(device))

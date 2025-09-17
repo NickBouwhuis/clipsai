@@ -1,23 +1,33 @@
-"""
-Finding clips with AudioFiles using the TextTiling algorithm.
-"""
+"""Finding clips with AudioFiles using the TextTiling algorithm."""
+
+from __future__ import annotations
+
 # standard library imports
 import logging
+from typing import TYPE_CHECKING
 
 # current package imports
 from .clip import Clip
 from .exceptions import ClipFinderError
-from .text_embedder import TextEmbedder
 from .texttiler import TextTiler
 from .texttiler import TextTilerConfigManager
 
 # local package imports
 from clipsai.transcribe.transcription import Transcription
+from clipsai.utils.dependencies import require_torch
 from clipsai.utils.pytorch import get_compute_device, assert_compute_device_available
 from clipsai.utils.utils import find_missing_dict_keys
 
-# 3rd party imports
-import torch
+if TYPE_CHECKING:  # pragma: no cover - type checking only
+    from torch import Tensor
+
+
+def _create_text_embedder():
+    """Return a :class:`TextEmbedder` instance without importing at module import."""
+
+    from .text_embedder import TextEmbedder
+
+    return TextEmbedder()
 
 BOUNDARY = 1
 
@@ -109,7 +119,7 @@ class ClipFinder:
             sentences.append(sentence_info["sentence"])
 
         # embed sentences
-        text_embedder = TextEmbedder()
+        text_embedder = _create_text_embedder()
         sentence_embeddings = text_embedder.embed_sentences(sentences)
 
         # add full media as clip
@@ -177,12 +187,12 @@ class ClipFinder:
     def _text_tile_multiple_rounds(
         self,
         clips: list[dict],
-        clip_embeddings: torch.tensor,
+        clip_embeddings: "Tensor",
         k: int,
         min_clip_duration: int,
         max_clip_duration: int,
         final_clips: list[dict] = [],
-    ) -> tuple[list, torch.Tensor]:
+    ) -> tuple[list, "Tensor"]:
         """
         Segments the embeddings multiple rounds using the TextTiling algorithm.
 
@@ -229,9 +239,9 @@ class ClipFinder:
     def _text_tile(
         self,
         clips: list[dict],
-        clip_embeddings: torch.tensor,
+        clip_embeddings: "Tensor",
         k: int,
-    ) -> tuple[list, torch.Tensor]:
+    ) -> tuple[list, "Tensor"]:
         """
         Segments the embeddings using the TextTiling algorithm.
 
@@ -288,6 +298,7 @@ class ClipFinder:
                 super_clip["end_char"] = clips[clip_end_idx]["end_char"]
                 super_clip["start_time"] = clips[clip_start_idx]["start_time"]
                 super_clip["end_time"] = clips[clip_end_idx]["end_time"]
+                torch = require_torch()
                 super_clip["norm"] = torch.linalg.norm(
                     super_clip_embeddings[super_clip_num], dim=0, ord=2
                 ).item()

@@ -15,8 +15,8 @@ import os
 from .exceptions import FileError
 from .object import FileSystemObject
 
-# 3rd party imports
-import magic
+# local imports
+from clipsai.utils.dependencies import require_magic
 
 
 class File(FileSystemObject):
@@ -212,6 +212,7 @@ class File(FileSystemObject):
         # File must exist to use magic to grab mimetype
         self.assert_exists()
 
+        magic = require_magic()
         mime = magic.Magic(mime=True)
         mime_type = mime.from_file(self._path)
         return mime_type
